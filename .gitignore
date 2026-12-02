@@ -3,6 +3,8 @@ dist/
 dist-electron/
 release/
 promo/bgm.wav
+promo/sfx_only.wav
+promo/assets/
 miaopaper-custom/
 *.log
 .DS_Store

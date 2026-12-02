@@ -1,6 +1,6 @@
 <div align="center">
   <img src="build/icon.png" width="128" height="128" alt="SyncView Logo" />
-  <h1>SyncView</h1>
+  <h1>聚屏 SyncView</h1>
   <p><strong>多平台无限多屏 · 0.1 秒级手动时移对齐桌面直播客户端</strong></p>
   <p>支持 <strong>哔哩哔哩 · 斗鱼 · 虎牙 · 抖音</strong> 四大直播平台同屏混排观看</p>
 </div>

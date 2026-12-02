@@ -33,8 +33,8 @@ app.whenReady().then(async () => {
   // Wait briefly for icon images & fonts to settle
   await new Promise((r) => setTimeout(r, 500));
 
-  const outMp4 = path.resolve(__dirname, '..', 'release', 'SyncView_宣传片.mp4');
-  const bgmWav = path.resolve(__dirname, 'bgm.wav');
+  const outMp4 = path.resolve(__dirname, '..', 'release', '聚屏_SyncView_宣传片_纯音效版.mp4');
+  const bgmWav = path.resolve(__dirname, 'sfx_only.wav');
 
   const ff = spawn(
     'ffmpeg',

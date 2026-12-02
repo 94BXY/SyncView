@@ -242,7 +242,7 @@ export const App: React.FC = () => {
             height={24}
             style={{ borderRadius: 6, display: 'block' }}
           />
-          <span>SyncView</span>
+          <span>聚屏 SyncView</span>
           <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>
             多平台无限多屏 · 手动流对齐
           </span>

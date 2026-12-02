@@ -24,7 +24,7 @@ async function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'SyncView · 多屏同步看直播',
+    title: '聚屏 SyncView · 多屏同步看直播',
     icon: path.join(__dirname, '../dist/icon.png'),
     backgroundColor: '#0b0e14',
     autoHideMenuBar: true,
