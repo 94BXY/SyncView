@@ -92,9 +92,17 @@ export interface StreamCellState {
   span: 1 | 2;
 }
 
+export interface ApexFollowState {
+  eventIds: string[];
+  playerIds: string[];
+}
+
 export interface SyncViewAPI {
-  // Evo Apex 列表
+  // Evo Apex 列表与关注赛事/选手
   getApexRoster: (force?: boolean) => Promise<ApexRosterData>;
+  getApexFollows: () => Promise<ApexFollowState>;
+  toggleApexEventFollow: (eventId: string) => Promise<ApexFollowState>;
+  toggleApexPlayerFollow: (playerId: string) => Promise<ApexFollowState>;
 
   // 开播状态批量查询
   queryLiveStatus: (

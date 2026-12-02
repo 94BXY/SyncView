@@ -3,6 +3,9 @@ import type { PlatformId, SyncViewAPI } from '../shared/types';
 
 const api: SyncViewAPI = {
   getApexRoster: (force = false) => ipcRenderer.invoke('apex:roster', force),
+  getApexFollows: () => ipcRenderer.invoke('apex:follows'),
+  toggleApexEventFollow: (eventId: string) => ipcRenderer.invoke('apex:follow-event', eventId),
+  toggleApexPlayerFollow: (playerId: string) => ipcRenderer.invoke('apex:follow-player', playerId),
   queryLiveStatus: (items) => ipcRenderer.invoke('live:status', items),
   resolveStream: (params) => ipcRenderer.invoke('stream:resolve', params),
   stopStream: (cellId) => ipcRenderer.invoke('stream:stop', cellId),

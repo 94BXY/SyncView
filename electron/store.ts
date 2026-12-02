@@ -1,7 +1,7 @@
 import { app, safeStorage } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PlatformId, StreamerItem } from '../shared/types';
+import type { ApexFollowState, PlatformId, StreamerItem } from '../shared/types';
 
 export interface StoredAccount {
   cookie: string;
@@ -12,6 +12,8 @@ export interface StoredAccount {
 interface StoreData {
   accounts: Partial<Record<PlatformId, { enc?: string; raw?: string; nickname: string; updatedAt: number }>>;
   customStreamers: StreamerItem[];
+  followedEventIds?: string[];
+  followedPlayerIds?: string[];
 }
 
 function getStorePath(): string {
@@ -30,6 +32,8 @@ function readRaw(): StoreData {
     return {
       accounts: parsed.accounts && typeof parsed.accounts === 'object' ? parsed.accounts : {},
       customStreamers: Array.isArray(parsed.customStreamers) ? parsed.customStreamers : [],
+      followedEventIds: Array.isArray(parsed.followedEventIds) ? parsed.followedEventIds.map(String) : [],
+      followedPlayerIds: Array.isArray(parsed.followedPlayerIds) ? parsed.followedPlayerIds.map(String) : [],
     };
   } catch {
     return { accounts: {}, customStreamers: [] };
@@ -96,4 +100,32 @@ export function saveCustomStreamers(items: StreamerItem[]): void {
   const data = readRaw();
   data.customStreamers = items;
   writeRaw(data);
+}
+
+export function getApexFollows(): ApexFollowState {
+  const data = readRaw();
+  return {
+    eventIds: data.followedEventIds || [],
+    playerIds: data.followedPlayerIds || [],
+  };
+}
+
+export function toggleApexEventFollow(eventId: string): ApexFollowState {
+  const data = readRaw();
+  const set = new Set(data.followedEventIds || []);
+  if (set.has(eventId)) set.delete(eventId);
+  else set.add(eventId);
+  data.followedEventIds = Array.from(set);
+  writeRaw(data);
+  return { eventIds: data.followedEventIds, playerIds: data.followedPlayerIds || [] };
+}
+
+export function toggleApexPlayerFollow(playerId: string): ApexFollowState {
+  const data = readRaw();
+  const set = new Set(data.followedPlayerIds || []);
+  if (set.has(playerId)) set.delete(playerId);
+  else set.add(playerId);
+  data.followedPlayerIds = Array.from(set);
+  writeRaw(data);
+  return { eventIds: data.followedEventIds || [], playerIds: data.followedPlayerIds };
 }

@@ -1,6 +1,6 @@
 {
   "name": "syncview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Multi-platform live stream viewer with infinite grid, account login, Evo Apex roster, and manual stream delay sync.",
   "main": "dist-electron/main.cjs",
   "scripts": {

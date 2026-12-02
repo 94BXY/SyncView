@@ -11,7 +11,13 @@ import {
   resolvePlatformStream,
 } from './platforms';
 import { StreamRelayServer } from './relay';
-import { getCustomStreamers, saveCustomStreamers } from './store';
+import {
+  getApexFollows,
+  getCustomStreamers,
+  saveCustomStreamers,
+  toggleApexEventFollow,
+  toggleApexPlayerFollow,
+} from './store';
 
 let mainWindow: BrowserWindow | null = null;
 const relay = new StreamRelayServer();
@@ -55,6 +61,18 @@ async function createWindow() {
 function registerIpc() {
   ipcMain.handle('apex:roster', async (_e, force: boolean) => {
     return fetchApexRoster(Boolean(force));
+  });
+
+  ipcMain.handle('apex:follows', async () => {
+    return getApexFollows();
+  });
+
+  ipcMain.handle('apex:follow-event', async (_e, eventId: string) => {
+    return toggleApexEventFollow(String(eventId));
+  });
+
+  ipcMain.handle('apex:follow-player', async (_e, playerId: string) => {
+    return toggleApexPlayerFollow(String(playerId));
   });
 
   ipcMain.handle('live:status', async (_e, items: Array<{ id: string; platform: PlatformId; room: string }>) => {

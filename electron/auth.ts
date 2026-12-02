@@ -68,6 +68,9 @@ export async function openPlatformLoginWindow(
   const meta = PLATFORMS[platform];
   const partition = getPlatformPartition(platform);
   const ses = session.fromPartition(partition);
+  const chromeUa =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  ses.setUserAgent(chromeUa);
 
   return new Promise<PlatformAccountState>((resolve) => {
     const win = new BrowserWindow({

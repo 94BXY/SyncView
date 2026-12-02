@@ -854,6 +854,7 @@ export async function fetchFollowedStreamers(targetPlatform?: PlatformId): Promi
           const dy = await fetchDouyinFollowedViaWeb(Boolean(targetPlatform));
           items.push(...dy.items);
           Object.assign(statuses, dy.statuses);
+          if (dy.note) errors.douyin = dy.note;
         }
       } catch (err) {
         errors[plat] = err instanceof Error ? err.message : String(err);

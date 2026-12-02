@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type {
+  ApexFollowState,
   ApexRosterData,
   LiveStatusInfo,
   PlatformAccountState,
@@ -50,6 +51,7 @@ export const App: React.FC = () => {
 
   const [accounts, setAccounts] = useState<Record<PlatformId, PlatformAccountState>>(DEFAULT_ACCOUNTS);
   const [apexRoster, setApexRoster] = useState<ApexRosterData | null>(null);
+  const [apexFollows, setApexFollows] = useState<ApexFollowState>({ eventIds: [], playerIds: [] });
   const [followed, setFollowed] = useState<StreamerItem[]>([]);
   const [followErrors, setFollowErrors] = useState<Partial<Record<PlatformId, string>>>({});
   const [customList, setCustomList] = useState<StreamerItem[]>([]);
@@ -85,15 +87,17 @@ export const App: React.FC = () => {
   const refreshAll = useCallback(async (forceApex = false) => {
     setRefreshing(true);
     try {
-      const [acc, apex, custom, fol] = await Promise.all([
+      const [acc, apex, apFollows, custom, fol] = await Promise.all([
         window.syncview.getAccounts(),
         window.syncview.getApexRoster(forceApex),
+        window.syncview.getApexFollows(),
         window.syncview.getCustomStreamers(),
         window.syncview.getFollowedStreamers(),
       ]);
 
       setAccounts(acc);
       setApexRoster(apex);
+      setApexFollows(apFollows);
       setCustomList(custom);
       setFollowed(fol.items);
       setFollowErrors(fol.errors);
@@ -319,6 +323,15 @@ export const App: React.FC = () => {
         {sidebarOpen && (
           <Sidebar
             apexRoster={apexRoster}
+            apexFollows={apexFollows}
+            onToggleApexEvent={async (eventId) => {
+              const next = await window.syncview.toggleApexEventFollow(eventId);
+              setApexFollows(next);
+            }}
+            onToggleApexPlayer={async (playerId) => {
+              const next = await window.syncview.toggleApexPlayerFollow(playerId);
+              setApexFollows(next);
+            }}
             followed={followed}
             followErrors={followErrors}
             customList={customList}
