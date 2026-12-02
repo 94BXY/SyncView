@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-electron/
+release/
+promo/bgm.wav
+miaopaper-custom/
+*.log
+.DS_Store
+Thumbs.db

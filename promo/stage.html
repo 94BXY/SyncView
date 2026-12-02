@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #060911;
+      color: #eef4ff;
+      font-family: 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #bg-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 0;
+    }
+    .scene {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 20px;
+      border-radius: 999px;
+      background: rgba(59, 158, 255, 0.14);
+      border: 1px solid rgba(59, 158, 255, 0.42);
+      color: #7cc4ff;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+    .grad-title {
+      font-size: 82px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      background: linear-gradient(135deg, #ffffff 15%, #8ecbff 58%, #c084fc 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.18;
+      text-align: center;
+    }
+    .sub-title {
+      font-size: 30px;
+      color: #9eb0cc;
+      margin-top: 18px;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+    }
+    .plat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 19px;
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+
+    /* Scene 1 pain cards */
+    .pain-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .pain-cards {
+      display: flex;
+      gap: 28px;
+      margin-bottom: 42px;
+    }
+    .pain-card {
+      width: 430px;
+      padding: 28px 30px;
+      border-radius: 20px;
+      background: rgba(24, 30, 46, 0.85);
+      border: 1px solid rgba(244, 91, 105, 0.45);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+    .pain-tag {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 6px;
+      background: rgba(244, 91, 105, 0.2);
+      color: #ff8592;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    /* Hero Icon */
+    .hero-icon {
+      width: 210px;
+      height: 210px;
+      border-radius: 46px;
+      box-shadow: 0 24px 80px rgba(59, 158, 255, 0.45), 0 0 0 1px rgba(255,255,255,0.12);
+      margin-bottom: 28px;
+    }
+
+    /* Mock App Frame (Scene 2) */
+    .app-frame {
+      width: 1580px;
+      height: 780px;
+      background: #0d121c;
+      border: 1px solid #283650;
+      border-radius: 20px;
+      box-shadow: 0 35px 100px rgba(0,0,0,0.75), 0 0 60px rgba(59,158,255,0.14);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .app-top {
+      height: 62px;
+      background: #131a28;
+      border-bottom: 1px solid #24314a;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 21px;
+      font-weight: 800;
+    }
+    .app-brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+    }
+    .app-btns {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ui-btn {
+      padding: 8px 16px;
+      border-radius: 10px;
+      background: #1c263b;
+      border: 1px solid #2f4060;
+      color: #dce7f7;
+      font-size: 15px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ui-btn.primary {
+      background: linear-gradient(135deg, #2b8eff, #4f6bff);
+      border-color: #5caaff;
+      color: #fff;
+      box-shadow: 0 0 24px rgba(59,158,255,0.35);
+    }
+    .app-body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .grid-area {
+      flex: 1;
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+      align-content: stretch;
+    }
+    .mock-tile {
+      background: #131b2b;
+      border: 2px solid #25334d;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .mock-tile.focused {
+      border-color: #3b9eff;
+      box-shadow: 0 0 28px rgba(59,158,255,0.32);
+    }
+    .mock-tile-head {
+      height: 38px;
+      background: #182236;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .mock-screen {
+      flex: 1;
+      position: relative;
+      background: radial-gradient(circle at 50% 40%, #1c2c4c, #090d16 80%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .mock-foot {
+      height: 36px;
+      background: #0f1522;
+      border-top: 1px solid #222f47;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #8ea4c8;
+    }
+    .mock-side {
+      width: 310px;
+      background: #111826;
+      border-left: 1px solid #24314a;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .side-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #182236;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+
+    /* Scene 3 Sync Closeup */
+    .sync-stage {
+      width: 1620px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .wave-panel {
+      height: 175px;
+      background: rgba(15, 22, 36, 0.92);
+      border: 1px solid #2b3c5c;
+      border-radius: 18px;
+      padding: 18px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .dual-screens {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 26px;
+    }
+    .sync-card {
+      background: #121929;
+      border: 2px solid #283856;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+    }
+    .sync-card.active {
+      border-color: #3b9eff;
+    }
+    .big-slider-bar {
+      padding: 18px 22px;
+      background: #0d1320;
+      border-top: 1px solid #243452;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .slider-track {
+      flex: 1;
+      height: 12px;
+      background: #1e293b;
+      border-radius: 999px;
+      position: relative;
+    }
+    .slider-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b9eff, #a855f7);
+    }
+    .slider-thumb {
+      position: absolute;
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #fff;
+      border: 4px solid #3b9eff;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 18px rgba(59,158,255,0.9);
+    }
+
+    /* Scene 4 Feature Trio */
+    .trio-grid {
+      width: 1620px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      margin-top: 42px;
+    }
+    .feat-card {
+      background: linear-gradient(180deg, rgba(22, 31, 50, 0.92), rgba(13, 19, 31, 0.95));
+      border: 1px solid #2b3d5e;
+      border-radius: 22px;
+      padding: 34px 30px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .feat-icon-box {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 800;
+    }
+
+    /* Cursor */
+    #cursor {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,0.65));
+    }
+    #cursor-ring {
+      position: absolute;
+      top: -12px;
+      left: -12px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 3px solid #3b9eff;
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas" width="1920" height="1080"></canvas>
+
+  <!-- SCENE 1: Pain Points -> Brand Reveal (0.0s - 5.0s) -->
+  <section class="scene" id="scene1">
+    <div class="pain-wrap" id="s1-pain">
+      <div class="pill" style="border-color: rgba(244,91,105,0.5); background: rgba(244,91,105,0.14); color: #ff9aa5; margin-bottom: 28px;">
+        电竞观赛常见痛点
+      </div>
+      <div class="pain-cards">
+        <div class="pain-card">
+          <span class="pain-tag">痛点 01 · 平台割裂</span>
+          <h3 style="font-size: 28px; margin-bottom: 10px;">浏览器标签页切到手酸</h3>
+          <p style="color: #9eb0cc; font-size: 18px; line-height: 1.5;">主舞台在 B站、选手在斗鱼虎牙、主播在抖音，多开网页内存爆满还乱出声。</p>
+        </div>
+        <div class="pain-card">
+          <span class="pain-tag">痛点 02 · 延迟剧透</span>
+          <h3 style="font-size: 28px; margin-bottom: 10px;">解说总比画面快 4 秒！</h3>
+          <p style="color: #9eb0cc; font-size: 18px; line-height: 1.5;">团战还没打响，二路解说已经喊出结果，多视角时间差毁掉观赛悬念。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="pain-wrap" id="s1-hero">
+      <img src="../build/icon.png" class="hero-icon" id="s1-icon" alt="SyncView" />
+      <div class="pill" style="margin-bottom: 18px;">全新开源多屏同看桌面客户端</div>
+      <h1 class="grad-title">SyncView</h1>
+      <p class="sub-title">多平台无限多屏 · 0.1 秒级手动时移直播流对齐</p>
+      <div style="display: flex; gap: 16px; margin-top: 30px;">
+        <span class="plat-chip" style="background:#FB7299">哔哩哔哩</span>
+        <span class="plat-chip" style="background:#FF6B00">斗鱼直播</span>
+        <span class="plat-chip" style="background:#FFA800">虎牙直播</span>
+        <span class="plat-chip" style="background:#FE2C55">抖音直播</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 2: Infinite Multi-Screen Grid (5.0s - 11.5s) -->
+  <section class="scene" id="scene2">
+    <div style="text-align: center; margin-bottom: 22px;" id="s2-header">
+      <h2 style="font-size: 46px; font-weight: 800;">打破四格限制 · <span style="color:#5cb3ff">无限多屏自由同看</span></h2>
+      <p style="font-size: 21px; color: #94a8c7; margin-top: 6px;">四大平台同屏混排 · 一键添加任意数量窗口 · 点击即切换单格发声焦点</p>
+    </div>
+
+    <div class="app-frame" id="s2-app">
+      <div class="app-top">
+        <div class="app-brand">
+          <img src="../build/icon.png" alt="" />
+          <span>SyncView</span>
+          <span style="font-size: 14px; color: #7e93b5; font-weight: 500;">多平台无限多屏 · 手动流对齐</span>
+        </div>
+        <div class="app-btns">
+          <div class="ui-btn primary" id="s2-add-btn">+ 添加窗口 (<span id="s2-win-count">2</span>)</div>
+          <div class="ui-btn" id="s2-col-btn">3列网格</div>
+          <div class="ui-btn" style="border-color:#3b9eff; color:#7cc4ff;">🔊 单格发声</div>
+          <div class="ui-btn">账号已登录 (4/4)</div>
+        </div>
+      </div>
+      <div class="app-body">
+        <div class="grid-area" id="s2-grid"></div>
+        <div class="mock-side">
+          <div style="display:flex; justify-content:space-between; font-weight:700; color:#7cc4ff; border-bottom:1px solid #24314a; padding-bottom:10px;">
+            <span>Apex 主播</span>
+            <span style="color:#8ea4c8">平台关注 (28)</span>
+            <span style="color:#8ea4c8">自定义</span>
+          </div>
+          <div style="font-size:13px; color:#4ade80; font-weight:600;">● 正在直播 6 / 18</div>
+          <div class="side-item"><span style="font-weight:600;">🟢 ALGS 官方主舞台</span><span class="plat-chip" style="background:#FB7299; font-size:12px; padding:2px 8px;">B站</span></div>
+          <div class="side-item"><span style="font-weight:600;">🟢 皮特174 (二路解说)</span><span class="plat-chip" style="background:#FF6B00; font-size:12px; padding:2px 8px;">斗鱼</span></div>
+          <div class="side-item"><span style="font-weight:600;">🟢 DF_3Mz (第一视角)</span><span class="plat-chip" style="background:#FB7299; font-size:12px; padding:2px 8px;">B站</span></div>
+          <div class="side-item"><span style="font-weight:600;">🟢 卡莎 (赛况解说)</span><span class="plat-chip" style="background:#FFA800; font-size:12px; padding:2px 8px;">虎牙</span></div>
+          <div class="side-item"><span style="font-weight:600;">🟢 百弟 (训练赛OB)</span><span class="plat-chip" style="background:#FE2C55; font-size:12px; padding:2px 8px;">抖音</span></div>
+          <div class="side-item"><span style="font-weight:600;">🟢 VKG_Kasssa</span><span class="plat-chip" style="background:#FF6B00; font-size:12px; padding:2px 8px;">斗鱼</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 3: Manual Delay Slider Sync (11.5s - 19.0s) -->
+  <section class="scene" id="scene3">
+    <div style="text-align: center; margin-bottom: 22px;">
+      <h2 style="font-size: 46px; font-weight: 800;">60 秒本地环形缓冲 · <span style="color:#a855f7">0.1 秒级手动对齐滑块</span></h2>
+      <p style="font-size: 21px; color: #94a8c7; margin-top: 6px;">把快的那一路往后轻轻一拉，官方赛事画面与二路主播解说瞬间严丝合缝</p>
+    </div>
+
+    <div class="sync-stage">
+      <div class="wave-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; gap:24px; align-items:center; font-size:17px; font-weight:700;">
+            <span style="color:#38bdf8;">━ 官方主舞台 (B站) 时间轴</span>
+            <span style="color:#f472b6;">━ 主播二路解说 (斗鱼) 时间轴</span>
+          </div>
+          <div id="s3-status-badge" style="padding:6px 18px; border-radius:999px; font-size:17px; font-weight:800;">
+            当前时间差：+4.2s（解说抢先剧透）
+          </div>
+        </div>
+        <canvas id="wave-canvas" width="1560" height="92"></canvas>
+      </div>
+
+      <div class="dual-screens">
+        <!-- Left Screen: Official Main Stage -->
+        <div class="sync-card">
+          <div class="mock-tile-head" style="height:46px; font-size:16px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="plat-chip" style="background:#FB7299; font-size:13px; padding:3px 10px;">B站</span>
+              <span>ALGS 冠军赛 · 官方主舞台</span>
+              <span style="color:#4ade80; font-size:12px; background:rgba(34,197,94,0.16); padding:2px 8px; border-radius:4px;">原画 1080P60</span>
+            </div>
+            <span style="color:#94a8c7; font-size:14px;">基准画面 (0.0s)</span>
+          </div>
+          <div class="mock-screen" style="height:310px;">
+            <canvas id="game-left" width="780" height="310"></canvas>
+          </div>
+          <div class="big-slider-bar">
+            <span style="font-weight:700; color:#93c5fd; width:135px;">延迟 -0.0s</span>
+            <div class="slider-track">
+              <div class="slider-fill" style="width: 0%;"></div>
+              <div class="slider-thumb" style="left: 0%;"></div>
+            </div>
+            <span style="padding:5px 12px; border-radius:6px; background:rgba(34,197,94,0.18); color:#4ade80; font-weight:700; font-size:13px;">实时边缘</span>
+          </div>
+        </div>
+
+        <!-- Right Screen: Co-streamer being synced -->
+        <div class="sync-card active">
+          <div class="mock-tile-head" style="height:46px; font-size:16px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="plat-chip" style="background:#FF6B00; font-size:13px; padding:3px 10px;">斗鱼</span>
+              <span>皮特174 · 激情二路解说</span>
+              <span style="color:#4ade80; font-size:12px; background:rgba(34,197,94,0.16); padding:2px 8px; border-radius:4px;">已登录原画</span>
+            </div>
+            <span style="color:#7cc4ff; font-size:14px;">🔊 主发声窗口</span>
+          </div>
+          <div class="mock-screen" style="height:310px;">
+            <canvas id="game-right" width="780" height="310"></canvas>
+          </div>
+          <div class="big-slider-bar" id="s3-right-bar">
+            <span id="s3-delay-label" style="font-weight:800; color:#c084fc; width:135px; font-size:17px;">延迟 -0.0s</span>
+            <span style="padding:4px 9px; background:#1c263b; border:1px solid #334669; border-radius:6px; font-size:13px;">+1s</span>
+            <span id="s3-nudge-btn" style="padding:4px 9px; background:#1c263b; border:1px solid #334669; border-radius:6px; font-size:13px;">+0.2</span>
+            <div class="slider-track" id="s3-track">
+              <div class="slider-fill" id="s3-fill" style="width: 0%;"></div>
+              <div class="slider-thumb" id="s3-thumb" style="left: 0%;"></div>
+            </div>
+            <span style="font-size:13px; color:#94a8c7;">缓冲 48s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4: Account Login + Evo Apex Roster + Custom Add (19.0s - 25.0s) -->
+  <section class="scene" id="scene4">
+    <div class="pill">全方位观赛体验升级</div>
+    <h2 style="font-size: 52px; font-weight: 800; margin-top: 16px;">账号互通 · 赛事追踪 · 自由扩展</h2>
+
+    <div class="trio-grid">
+      <div class="feat-card" id="fcard-1">
+        <div class="feat-icon-box" style="background:rgba(59,158,255,0.18); color:#5cb3ff;">🔐</div>
+        <h3 style="font-size: 28px;">四平台独立登录 & 留存记录</h3>
+        <p style="color:#9eb0cc; font-size:18px; line-height:1.6;">
+          内置独立加密会话窗口，扫码登录 B站 / 斗鱼 / 虎牙 / 抖音。<strong style="color:#fff">解锁蓝光原画 60 帧</strong>，自动上报进房心跳保留观看历史，更可一键切换官方网页模式发弹幕互动。
+        </p>
+        <div style="margin-top:auto; display:flex; gap:10px; flex-wrap:wrap;">
+          <span style="padding:5px 12px; border-radius:8px; background:rgba(34,197,94,0.16); color:#4ade80; font-size:14px; font-weight:600;">✓ B站已登录</span>
+          <span style="padding:5px 12px; border-radius:8px; background:rgba(34,197,94,0.16); color:#4ade80; font-size:14px; font-weight:600;">✓ 斗鱼已登录</span>
+          <span style="padding:5px 12px; border-radius:8px; background:rgba(34,197,94,0.16); color:#4ade80; font-size:14px; font-weight:600;">✓ 关注自动同步</span>
+        </div>
+      </div>
+
+      <div class="feat-card" id="fcard-2">
+        <div class="feat-icon-box" style="background:rgba(168,85,247,0.18); color:#c084fc;">🏆</div>
+        <h3 style="font-size: 28px;">完整保留 Evo Apex 赛事选手库</h3>
+        <p style="color:#9eb0cc; font-size:18px; line-height:1.6;">
+          直连同步 Evo 赛事日程、主舞台导播流、各战队队徽与职业选手直播间。谁在训练赛开播一目了然，点击立即推入任意多屏窗口。
+        </p>
+        <div style="margin-top:auto; padding:12px 14px; border-radius:12px; background:#162033; border:1px solid #293b5c; font-size:15px;">
+          <div style="color:#7cc4ff; font-weight:700; margin-bottom:4px;">[联赛] 亚太南职业联赛 · 主舞台 + 20 队</div>
+          <div style="color:#4ade80; font-size:13px;">● 实时轮询开播状态 · 一键筛选在播选手</div>
+        </div>
+      </div>
+
+      <div class="feat-card" id="fcard-3">
+        <div class="feat-icon-box" style="background:rgba(244,114,182,0.18); color:#f472b6;">➕</div>
+        <h3 style="font-size: 28px;">关注同步 + 自定义任意主播</h3>
+        <p style="color:#9eb0cc; font-size:18px; line-height:1.6;">
+          不仅能自动拉取你各平台账号关注的全部在播主播，还支持<strong style="color:#fff">直接粘贴任意直播间链接</strong>智能识别平台与房间号，跨游戏、跨赛事通吃。
+        </p>
+        <div style="margin-top:auto; padding:12px 14px; border-radius:12px; background:#0b101b; border:1px solid #3b9eff; color:#93c5fd; font-family:Consolas, monospace; font-size:14px;">
+          https://live.bilibili.com/7734200 → 自动识别
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 5: Finale Outro (25.0s - 30.0s) -->
+  <section class="scene" id="scene5">
+    <img src="../build/icon.png" class="hero-icon" id="s5-icon" style="width:230px; height:230px;" alt="SyncView" />
+    <h1 class="grad-title" style="font-size: 86px;">每一帧精彩，分秒不差</h1>
+    <p class="sub-title" style="font-size: 32px; color: #b8cae6;">SyncView · 专为硬核赛事观众打造的多屏同步直播终端</p>
+    <div style="display:flex; gap:18px; margin-top:38px;">
+      <div class="pill">无限多屏网格</div>
+      <div class="pill">60s 时移对齐滑块</div>
+      <div class="pill">B站 · 斗鱼 · 虎牙 · 抖音</div>
+      <div class="pill">Evo Apex 赛事名单</div>
+    </div>
+  </section>
+
+  <!-- Simulated Pointer -->
+  <div id="cursor">
+    <div id="cursor-ring"></div>
+    <svg width="34" height="34" viewBox="0 0 28 28" fill="none">
+      <path d="M4 3L12.5 24L15.8 15.8L24 12.5L4 3Z" fill="#FFFFFF" stroke="#0B0F19" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <script>
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const waveCanvas = document.getElementById('wave-canvas');
+    const waveCtx = waveCanvas.getContext('2d');
+    const gameLeft = document.getElementById('game-left').getContext('2d');
+    const gameRight = document.getElementById('game-right').getContext('2d');
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const smoothstep = (a, b, x) => {
+      const t = clamp((x - a) / (b - a), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const easeOutBack = (x) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    };
+    const lerp = (a, b, t) => a + (b - a) * t;
+
+    const MOCK_STREAMS = [
+      { name: 'ALGS 官方主舞台', plat: 'B站', color: '#FB7299', fps: '1080P60', hue: 205 },
+      { name: '皮特174 · 二路解说', plat: '斗鱼', color: '#FF6B00', fps: '原画60帧', hue: 28 },
+      { name: 'DF_3Mz · 第一视角', plat: 'B站', color: '#FB7299', fps: '原画60帧', hue: 335 },
+      { name: '卡莎 · 赛况复盘', plat: '虎牙', color: '#FFA800', fps: '蓝光8M', hue: 45 },
+      { name: '百弟 · 决赛圈视角', plat: '抖音', color: '#FE2C55', fps: '原画1080P', hue: 165 },
+      { name: 'VKG_Kasssa · POV', plat: '斗鱼', color: '#FF6B00', fps: '原画60帧', hue: 275 },
+    ];
+
+    function drawBackground(t) {
+      bgCtx.fillStyle = '#060911';
+      bgCtx.fillRect(0, 0, 1920, 1080);
+
+      // Animated glowing orbs
+      const orbs = [
+        { x: 420 + Math.sin(t * 0.45) * 180, y: 280 + Math.cos(t * 0.35) * 120, r: 540, c: 'rgba(59, 158, 255, 0.16)' },
+        { x: 1480 + Math.cos(t * 0.4) * 160, y: 760 + Math.sin(t * 0.5) * 130, r: 580, c: 'rgba(168, 85, 247, 0.14)' },
+        { x: 980 + Math.sin(t * 0.6) * 220, y: 520 + Math.cos(t * 0.45) * 90, r: 460, c: 'rgba(244, 63, 94, 0.08)' },
+      ];
+      for (const o of orbs) {
+        const g = bgCtx.createRadialGradient(o.x, o.y, 10, o.x, o.y, o.r);
+        g.addColorStop(0, o.c);
+        g.addColorStop(1, 'rgba(6, 9, 17, 0)');
+        bgCtx.fillStyle = g;
+        bgCtx.fillRect(0, 0, 1920, 1080);
+      }
+
+      // Subtle perspective tech grid
+      bgCtx.strokeStyle = 'rgba(120, 165, 235, 0.055)';
+      bgCtx.lineWidth = 1;
+      const offset = (t * 24) % 60;
+      for (let x = 0; x < 1920; x += 60) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(x, 0);
+        bgCtx.lineTo(x, 1080);
+        bgCtx.stroke();
+      }
+      for (let y = -60 + offset; y < 1080; y += 60) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(0, y);
+        bgCtx.lineTo(1920, y);
+        bgCtx.stroke();
+      }
+    }
+
+    function renderGridTiles(count, focusIdx, t) {
+      const grid = document.getElementById('s2-grid');
+      const cols = count <= 2 ? 2 : 3;
+      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      document.getElementById('s2-win-count').textContent = String(count);
+      document.getElementById('s2-col-btn').textContent = `${cols}列网格`;
+
+      let html = '';
+      for (let i = 0; i < count; i++) {
+        const s = MOCK_STREAMS[i];
+        const isFocus = i === focusIdx;
+        const barW = 35 + Math.round(25 * Math.sin(t * 3 + i));
+        html += `
+          <div class="mock-tile ${isFocus ? 'focused' : ''}">
+            <div class="mock-tile-head">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="background:${s.color}; color:#fff; padding:2px 8px; border-radius:5px; font-size:12px;">${s.plat}</span>
+                <span>${s.name}</span>
+              </div>
+              <span style="font-size:12px; color:${isFocus ? '#4ade80' : '#7e93b5'};">${isFocus ? '🔊 发声中' : s.fps}</span>
+            </div>
+            <div class="mock-screen" style="background: radial-gradient(circle at ${50 + Math.sin(t*1.8+i)*18}% 45%, hsla(${s.hue}, 75%, 32%, 0.65), #090d16 82%);">
+              <div style="text-align:center;">
+                <div style="font-size:13px; letter-spacing:2px; color:rgba(255,255,255,0.55); margin-bottom:8px;">LIVE POV #0${i + 1}</div>
+                <div style="width:160px; height:6px; background:rgba(255,255,255,0.12); border-radius:4px; overflow:hidden; margin:0 auto;">
+                  <div style="width:${barW}%; height:100%; background:hsl(${s.hue}, 90%, 62%);"></div>
+                </div>
+              </div>
+            </div>
+            <div class="mock-foot">
+              <span>延迟 -${i === 1 ? '4.2' : '0.0'}s</span>
+              <div style="flex:1; margin:0 12px; height:5px; background:#1e293b; border-radius:3px;">
+                <div style="width:${i === 1 ? '38%' : '0%'}; height:100%; background:#3b9eff; border-radius:3px;"></div>
+              </div>
+              <span>缓冲 52s</span>
+            </div>
+          </div>
+        `;
+      }
+      grid.innerHTML = html;
+    }
+
+    function drawSimulatedMatchCanvas(ctx, gameClock, accentColor, labelText) {
+      const w = 780, h = 310;
+      ctx.fillStyle = '#080d18';
+      ctx.fillRect(0, 0, w, h);
+
+      // Dynamic radar / esports ring animation synced to gameClock!
+      const cx = w * 0.5 + Math.sin(gameClock * 1.35) * 140;
+      const cy = h * 0.54 + Math.cos(gameClock * 0.95) * 48;
+
+      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 210);
+      grad.addColorStop(0, accentColor);
+      grad.addColorStop(1, 'rgba(8, 13, 24, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Crosshair & tactical ring
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 38 + Math.sin(gameClock * 4) * 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cx - 54, cy); ctx.lineTo(cx - 20, cy);
+      ctx.moveTo(cx + 20, cy); ctx.lineTo(cx + 54, cy);
+      ctx.moveTo(cx, cy - 54); ctx.lineTo(cx, cy - 20);
+      ctx.moveTo(cx, cy + 20); ctx.lineTo(cx, cy + 54);
+      ctx.stroke();
+
+      // Match HUD Top Bar (exact match timestamp proves synchronization visually!)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fillRect(20, 16, 290, 42);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 18px Consolas, Microsoft YaHei UI';
+      const sec = Math.floor(gameClock % 60);
+      const ms = Math.floor((gameClock % 1) * 10);
+      ctx.fillText(`决赛圈倒计时  00:${String(45 - (sec % 30)).padStart(2, '0')}.${ms}`, 34, 43);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fillRect(w - 220, 16, 200, 42);
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = 'bold 15px Microsoft YaHei UI';
+      ctx.fillText(labelText, w - 204, 42);
+    }
+
+    function drawSyncWaveforms(t, currentLagDiff) {
+      const w = 1560, h = 92;
+      waveCtx.clearRect(0, 0, w, h);
+
+      const drawWave = (phaseShiftSec, color, yOffset) => {
+        waveCtx.strokeStyle = color;
+        waveCtx.lineWidth = 3.2;
+        waveCtx.beginPath();
+        for (let x = 0; x < w; x += 4) {
+          const timeAxis = (x / w) * 10.0 - t * 2.2 + phaseShiftSec;
+          // Distinct periodic combat audio/video spikes every 2.5 units
+          const local = ((timeAxis % 2.5) + 2.5) % 2.5 - 1.25;
+          const env = Math.exp(-(local * local) / 0.035);
+          const y = yOffset + Math.sin(timeAxis * 26.0) * 30 * env + Math.sin(timeAxis * 5.0) * 3.5;
+          if (x === 0) waveCtx.moveTo(x, y);
+          else waveCtx.lineTo(x, y);
+        }
+        waveCtx.stroke();
+      };
+
+      // Official stream wave (cyan) + Co-streamer wave (pink -> merges onto cyan when currentLagDiff -> 0)
+      const ySplit = clamp(Math.abs(currentLagDiff) / 4.2, 0, 1) * 12;
+      drawWave(0, '#38bdf8', 46 - ySplit);
+      drawWave(currentLagDiff * 0.35, '#f472b6', 46 + ySplit);
+    }
+
+    function setCursor(x, y, visible, clicking) {
+      const cur = document.getElementById('cursor');
+      const ring = document.getElementById('cursor-ring');
+      cur.style.opacity = visible ? '1' : '0';
+      cur.style.transform = `translate(${x}px, ${y}px) scale(${clicking ? 0.88 : 1})`;
+      ring.style.opacity = clicking ? '0.95' : '0';
+      ring.style.transform = clicking ? 'scale(1.1)' : 'scale(0.4)';
+    }
+
+    window.setTime = function(t) {
+      drawBackground(t);
+
+      const s1 = document.getElementById('scene1');
+      const s2 = document.getElementById('scene2');
+      const s3 = document.getElementById('scene3');
+      const s4 = document.getElementById('scene4');
+      const s5 = document.getElementById('scene5');
+      [s1, s2, s3, s4, s5].forEach(el => { el.style.opacity = '0'; el.style.transform = 'none'; });
+      setCursor(960, 540, false, false);
+
+      // ==================== SCENE 1 (0.0 - 5.0s) ====================
+      if (t < 5.0) {
+        s1.style.opacity = String(smoothstep(0.0, 0.4, t) * (1 - smoothstep(4.6, 5.0, t)));
+        const pain = document.getElementById('s1-pain');
+        const hero = document.getElementById('s1-hero');
+        if (t < 2.2) {
+          pain.style.opacity = String(1 - smoothstep(1.85, 2.2, t));
+          pain.style.transform = `scale(${lerp(0.94, 1.02, t / 2.2)})`;
+          hero.style.opacity = '0';
+        } else {
+          pain.style.opacity = '0';
+          const p = smoothstep(2.2, 2.85, t);
+          hero.style.opacity = String(p);
+          hero.style.transform = `scale(${lerp(0.86, 1.0, easeOutBack(p))})`;
+          document.getElementById('s1-icon').style.transform = `translateY(${Math.sin(t * 3) * 6}px)`;
+        }
+      }
+
+      // ==================== SCENE 2 (5.0 - 11.5s) ====================
+      else if (t < 11.5) {
+        const lt = t - 5.0;
+        s2.style.opacity = String(smoothstep(0.0, 0.45, lt) * (1 - smoothstep(6.1, 6.5, lt)));
+        const enter = smoothstep(0.0, 0.7, lt);
+        document.getElementById('s2-app').style.transform = `perspective(1400px) rotateX(${lerp(8, 0, enter)}deg) scale(${lerp(0.92, 1.0, enter)})`;
+
+        // Window count grows: 2 -> 4 (at lt=1.8s) -> 6 (at lt=3.4s)
+        const count = lt < 1.8 ? 2 : lt < 3.4 ? 4 : 6;
+        const focusIdx = lt < 4.7 ? 0 : 2;
+        renderGridTiles(count, focusIdx, t);
+
+        // Cursor clicks "+ 添加窗口" at lt=1.75s & lt=3.35s, then clicks tile #3 at lt=4.7s
+        const addX = 952, addY = 192;
+        if (lt > 0.8 && lt < 5.6) {
+          let cx = addX, cy = addY, click = false;
+          if (lt < 1.8) {
+            const m = smoothstep(0.8, 1.6, lt);
+            cx = lerp(1280, addX, m); cy = lerp(520, addY, m);
+            click = lt > 1.68 && lt < 1.92;
+          } else if (lt < 3.5) {
+            click = lt > 3.28 && lt < 3.52;
+          } else {
+            const m = smoothstep(3.6, 4.5, lt);
+            cx = lerp(addX, 1180, m); cy = lerp(addY, 390, m);
+            click = lt > 4.58 && lt < 4.88;
+          }
+          setCursor(cx, cy, true, click);
+        }
+      }
+
+      // ==================== SCENE 3 (11.5 - 19.0s) ====================
+      else if (t < 19.0) {
+        const lt = t - 11.5;
+        s3.style.opacity = String(smoothstep(0.0, 0.45, lt) * (1 - smoothstep(7.1, 7.5, lt)));
+
+        // Drag slider from 0.0s to 4.0s between lt=1.8s and lt=4.2s, then click +0.2s at lt=4.8s -> locked at 4.2s!
+        let delayApplied = 0;
+        if (lt >= 1.8 && lt < 4.2) {
+          delayApplied = lerp(0, 4.0, smoothstep(1.8, 4.2, lt));
+        } else if (lt >= 4.2 && lt < 4.8) {
+          delayApplied = 4.0;
+        } else if (lt >= 4.8) {
+          delayApplied = 4.2;
+        }
+
+        const remainingDiff = 4.2 - delayApplied;
+        const pct = (delayApplied / 10.0) * 100;
+        document.getElementById('s3-fill').style.width = `${pct}%`;
+        document.getElementById('s3-thumb').style.left = `${pct}%`;
+        document.getElementById('s3-delay-label').textContent = `延迟 -${delayApplied.toFixed(1)}s`;
+
+        const badge = document.getElementById('s3-status-badge');
+        if (remainingDiff < 0.08) {
+          badge.style.background = 'rgba(34, 197, 94, 0.22)';
+          badge.style.border = '1px solid #4ade80';
+          badge.style.color = '#4ade80';
+          badge.textContent = '✓ 画面与二路解说已精准对齐 (误差 0.0s)';
+        } else {
+          badge.style.background = 'rgba(244, 91, 105, 0.2)';
+          badge.style.border = '1px solid #f45b69';
+          badge.style.color = '#ff8e99';
+          badge.textContent = `当前时间差：+${remainingDiff.toFixed(1)}s（拖动滑块对齐中…）`;
+        }
+
+        drawSyncWaveforms(t, remainingDiff);
+        const officialClock = 10.0 + lt;
+        const streamerClock = officialClock + remainingDiff;
+        drawSimulatedMatchCanvas(gameLeft, officialClock, 'rgba(56, 189, 248, 0.45)', '官方主视角 · 实时');
+        drawSimulatedMatchCanvas(gameRight, streamerClock, 'rgba(244, 114, 182, 0.45)', `二路解说 · 延迟 -${delayApplied.toFixed(1)}s`);
+
+        // Cursor drags slider thumb then taps +0.2
+        if (lt > 1.0 && lt < 5.6) {
+          const trackStartX = 1325;
+          const trackWidth = 315;
+          const trackY = 860;
+          let cx = trackStartX, cy = trackY, click = false;
+          if (lt < 1.8) {
+            const m = smoothstep(1.0, 1.75, lt);
+            cx = lerp(1550, trackStartX, m); cy = lerp(650, trackY, m);
+          } else if (lt < 4.25) {
+            cx = trackStartX + (pct / 100) * trackWidth;
+            cy = trackY;
+            click = true;
+          } else {
+            const m = smoothstep(4.25, 4.7, lt);
+            cx = lerp(trackStartX + 0.4 * trackWidth, 1285, m);
+            cy = trackY;
+            click = lt > 4.75 && lt < 5.0;
+          }
+          setCursor(cx, cy, true, click);
+        }
+      }
+
+      // ==================== SCENE 4 (19.0 - 25.0s) ====================
+      else if (t < 25.0) {
+        const lt = t - 19.0;
+        s4.style.opacity = String(smoothstep(0.0, 0.45, lt) * (1 - smoothstep(5.6, 6.0, lt)));
+        ['fcard-1', 'fcard-2', 'fcard-3'].forEach((id, idx) => {
+          const el = document.getElementById(id);
+          const p = smoothstep(idx * 0.35, idx * 0.35 + 0.7, lt);
+          el.style.opacity = String(p);
+          el.style.transform = `translateY(${lerp(45, 0, easeOutBack(p))}px)`;
+          const highlight = idx === Math.min(2, Math.floor(lt / 1.8));
+          el.style.borderColor = highlight ? '#3b9eff' : '#2b3d5e';
+        });
+      }
+
+      // ==================== SCENE 5 (25.0 - 30.0s) ====================
+      else {
+        const lt = t - 25.0;
+        const p = smoothstep(0.0, 0.65, lt);
+        s5.style.opacity = String(p * (1 - smoothstep(4.6, 5.0, lt)));
+        s5.style.transform = `scale(${lerp(0.92, 1.0, p)})`;
+        document.getElementById('s5-icon').style.transform = `translateY(${Math.sin(t * 2.6) * 7}px)`;
+      }
+    };
+
+    window.setTime(0);
+  </script>
+</body>
+</html>
