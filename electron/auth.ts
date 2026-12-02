@@ -2,6 +2,7 @@ import { BrowserWindow, session } from 'electron';
 import { PLATFORMS } from '../shared/platforms';
 import type { PlatformAccountState, PlatformId } from '../shared/types';
 import { clearStoredAccount, getStoredAccount, saveStoredAccount } from './store';
+import { clearDouyinFollowCache } from './douyin_follow';
 
 export function getPlatformPartition(platform: PlatformId): string {
   return `persist:syncview-${platform}`;
@@ -119,6 +120,7 @@ export async function openPlatformLoginWindow(
         if (hasSignal && cookieStr) {
           const nickname = await fetchNickname(platform, cookieStr);
           saveStoredAccount(platform, cookieStr, nickname);
+          if (platform === 'douyin') clearDouyinFollowCache();
         }
       } catch {
         // ignore
@@ -152,6 +154,7 @@ export async function openPlatformLoginWindow(
 
 export async function logoutPlatform(platform: PlatformId): Promise<PlatformAccountState> {
   clearStoredAccount(platform);
+  if (platform === 'douyin') clearDouyinFollowCache();
   try {
     const ses = session.fromPartition(getPlatformPartition(platform));
     await ses.clearStorageData({ storages: ['cookies', 'localstorage'] });

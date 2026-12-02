@@ -34,8 +34,8 @@ export const PLATFORMS: Record<PlatformId, PlatformMeta> = {
     color: '#FE2C55',
     roomUrlTemplate: 'https://live.douyin.com/{room}',
     loginUrl: 'https://live.douyin.com/',
-    cookieDomains: ['https://live.douyin.com/', 'https://www.douyin.com/'],
-    loginSignals: ['sessionid', 'sessionid_ss', 'sid_guard'],
+    cookieDomains: ['https://live.douyin.com/', 'https://www.douyin.com/', 'https://douyin.com/'],
+    loginSignals: ['sessionid', 'sessionid_ss', 'sid_guard', 'sid_tt'],
   },
 };
 

@@ -10,6 +10,7 @@ import type {
 import { getRoomUrl } from '../shared/platforms';
 import { getStoredAccount } from './store';
 import type { RelayTarget } from './relay';
+import { fetchDouyinFollowedViaWeb } from './douyin_follow';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -850,38 +851,9 @@ export async function fetchFollowedStreamers(targetPlatform?: PlatformId): Promi
             };
           }
         } else if (plat === 'douyin') {
-          const res = await fetch(
-            'https://live.douyin.com/webcast/feed/?aid=6383&app_name=douyin_web&device_platform=web&enter_from=web_live&req_from=pc_follow',
-            {
-              headers: {
-                'User-Agent': UA,
-                Referer: 'https://live.douyin.com/',
-                Cookie: stored.cookie,
-              },
-            }
-          );
-          const json = (await res.json()) as Record<string, any>;
-          const list = json?.data || [];
-          for (const entry of Array.isArray(list) ? list : []) {
-            const r = entry.data || entry;
-            const webRid = String(entry.web_rid || r.owner?.web_rid || '');
-            if (!webRid) continue;
-            const id = `douyin-${webRid}`;
-            items.push({
-              id,
-              name: String(r.owner?.nickname || webRid),
-              platform: 'douyin',
-              room: webRid,
-              avatar: sanitizeImage(r.owner?.avatar_thumb?.url_list?.[0]),
-              source: 'following',
-            });
-            statuses[id] = {
-              state: Number(r.status) === 2 ? 'live' : 'offline',
-              name: String(r.owner?.nickname || ''),
-              title: String(r.title || ''),
-              avatar: sanitizeImage(r.owner?.avatar_thumb?.url_list?.[0]),
-            };
-          }
+          const dy = await fetchDouyinFollowedViaWeb(Boolean(targetPlatform));
+          items.push(...dy.items);
+          Object.assign(statuses, dy.statuses);
         }
       } catch (err) {
         errors[plat] = err instanceof Error ? err.message : String(err);
