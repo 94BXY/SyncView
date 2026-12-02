@@ -1,4 +1,5 @@
-import { BrowserWindow, session } from 'electron';
+import { BrowserWindow, ipcMain, session } from 'electron';
+import path from 'node:path';
 import type { LiveStatusInfo, StreamerItem } from '../shared/types';
 import { getPlatformPartition } from './auth';
 
@@ -13,6 +14,13 @@ const CHROME_UA =
 
 let cache: { at: number; data: DouyinFollowResult } | null = null;
 let inflight: Promise<DouyinFollowResult> | null = null;
+const streamUrlCache = new Map<string, { at: number; flvMap: Record<string, string> }>();
+
+export function getCachedDouyinFlvMap(room: string): Record<string, string> | null {
+  const entry = streamUrlCache.get(room);
+  if (!entry || Date.now() - entry.at > 15 * 60_000) return null;
+  return entry.flvMap;
+}
 
 function sanitizeImg(url?: string): string {
   if (!url) return '';
@@ -32,34 +40,35 @@ function tryParseJsonString(val: unknown): unknown {
 }
 
 /**
- * 递归从抖音关注接口返回的各种嵌套结构（含字符串化的 room_data / rawdata）中提取在播关注主播。
+ * 从 /webcast/feed/follow_top 和 /aweme/v1/web/follow/feed 提取在播关注主播。
+ * 注意：follow_top 里所有条目都是正在直播的关注主播（其 data.status 可能为 0，应直接视为 live）。
  */
 function extractFromJson(
   node: unknown,
   found: Map<string, { item: StreamerItem; status: LiveStatusInfo }>,
+  forceLive: boolean,
   depth = 0
 ): void {
   if (!node || depth > 10) return;
   if (typeof node === 'string') {
     const parsed = tryParseJsonString(node);
-    if (parsed) extractFromJson(parsed, found, depth + 1);
+    if (parsed) extractFromJson(parsed, found, forceLive, depth + 1);
     return;
   }
   if (typeof node !== 'object') return;
   if (Array.isArray(node)) {
-    for (const el of node) extractFromJson(el, found, depth + 1);
+    for (const el of node) extractFromJson(el, found, forceLive, depth + 1);
     return;
   }
 
   const obj = node as Record<string, any>;
 
-  // 展开抖音常见的字符串化 JSON 字段
-  for (const key of ['room_data', 'rawdata', 'raw_data', 'roomData']) {
+  // 展开 cell_room.rawdata / room_data 等字符串化 JSON
+  for (const key of ['rawdata', 'raw_data', 'room_data', 'roomData']) {
     if (typeof obj[key] === 'string') {
       const parsed = tryParseJsonString(obj[key]);
       if (parsed && typeof parsed === 'object') {
-        const merged = { ...obj, ...(parsed as Record<string, any>) };
-        extractFromJson(merged, found, depth + 1);
+        extractFromJson(parsed, found, forceLive, depth + 1);
       }
     }
   }
@@ -68,7 +77,7 @@ function extractFromJson(
     (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data) ? obj.data : null) ||
     (obj.room && typeof obj.room === 'object' ? obj.room : null) ||
     obj;
-  const owner = roomObj?.owner || obj.owner || obj.user || obj.author || obj.anchor;
+  const owner = roomObj?.owner || obj.owner || obj.user || obj.author;
   const webRidRaw =
     obj.web_rid ||
     roomObj?.web_rid ||
@@ -86,12 +95,15 @@ function extractFromJson(
         owner.avatar_thumb?.url_list?.[0] ||
           owner.avatar_medium?.url_list?.[0] ||
           owner.avatar_larger?.url_list?.[0] ||
-          owner.avatar_168x168?.url_list?.[0] ||
           owner.avatar
       );
       const title = String(roomObj?.title || obj.title || '').trim();
       const rawStatus = roomObj?.status ?? obj.status;
-      const isLive = rawStatus == null ? true : Number(rawStatus) === 2;
+      const isLive = forceLive ? true : rawStatus == null ? true : Number(rawStatus) === 2;
+      const flvMap = roomObj?.stream_url?.flv_pull_url || obj?.stream_url?.flv_pull_url;
+      if (flvMap && typeof flvMap === 'object' && Object.keys(flvMap).length > 0) {
+        streamUrlCache.set(webRid, { at: Date.now(), flvMap });
+      }
       found.set(id, {
         item: {
           id,
@@ -104,7 +116,7 @@ function extractFromJson(
         status: {
           state: isLive ? 'live' : 'offline',
           name,
-          title,
+          title: title || '直播中',
           avatar,
         },
       });
@@ -112,9 +124,9 @@ function extractFromJson(
   }
 
   for (const [k, val] of Object.entries(obj)) {
-    if (k === 'room_data' || k === 'rawdata' || k === 'raw_data' || k === 'roomData') continue;
+    if (k === 'rawdata' || k === 'raw_data' || k === 'room_data' || k === 'roomData') continue;
     if (val && typeof val === 'object') {
-      extractFromJson(val, found, depth + 1);
+      extractFromJson(val, found, forceLive, depth + 1);
     }
   }
 }
@@ -137,6 +149,7 @@ export async function fetchDouyinFollowedViaWeb(force = false): Promise<DouyinFo
       show: false,
       webPreferences: {
         partition,
+        preload: path.join(__dirname, 'douyin_hook_preload.cjs'),
         nodeIntegration: false,
         contextIsolation: true,
         backgroundThrottling: false,
@@ -144,148 +157,44 @@ export async function fetchDouyinFollowedViaWeb(force = false): Promise<DouyinFo
     });
     win.webContents.setUserAgent(CHROME_UA);
 
-    const pendingReqIds = new Map<string, string>();
-    let debuggerAttached = false;
+    let doneTimer: NodeJS.Timeout | null = null;
+    let settleTimer: NodeJS.Timeout | null = null;
 
-    try {
-      win.webContents.debugger.attach('1.3');
-      debuggerAttached = true;
-      await win.webContents.debugger.sendCommand('Network.enable');
+    await new Promise<void>((resolve) => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (doneTimer) clearTimeout(doneTimer);
+        if (settleTimer) clearTimeout(settleTimer);
+        ipcMain.removeListener('sv:douyin-follow-hook', onHook);
+        resolve();
+      };
 
-      win.webContents.debugger.on('message', async (_event, method, params) => {
-        if (method === 'Network.responseReceived') {
-          const url = String(params?.response?.url || '');
-          const mime = String(params?.response?.mimeType || '');
-          if (
-            mime.includes('json') &&
-            (/(follow|webcast\/.*feed|live\/.*follow|following)/i.test(url))
-          ) {
-            pendingReqIds.set(String(params.requestId), url);
-          }
-        } else if (method === 'Network.loadingFinished') {
-          const reqId = String(params?.requestId || '');
-          const url = pendingReqIds.get(reqId);
-          if (!url) return;
-          pendingReqIds.delete(reqId);
-          try {
-            const bodyRes = await win.webContents.debugger.sendCommand('Network.getResponseBody', {
-              requestId: reqId,
-            });
-            const text = bodyRes.base64Encoded
-              ? Buffer.from(bodyRes.body, 'base64').toString('utf8')
-              : String(bodyRes.body || '');
-            if (!text || text.length < 10) return;
-            // 只在可能是关注接口（非广场推荐）时解析，避免把推荐广场主播混进关注列表
-            if (/follow/i.test(url)) {
-              const json = JSON.parse(text);
-              extractFromJson(json, found);
-            }
-          } catch {
-            // ignore
-          }
-        }
-      });
-    } catch {
-      debuggerAttached = false;
-    }
-
-    const waitMs = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-    try {
-      // 入口 1：打开抖音主站关注页（顶部自带正在直播的关注主播栏，必触发 follow/feed 和 webcast follow 接口）
-      await win.loadURL('https://www.douyin.com/follow', { userAgent: CHROME_UA }).catch(() => {});
-      for (let i = 0; i < 12; i++) {
-        await waitMs(450);
-        if (found.size > 0) {
-          await waitMs(600);
-          break;
-        }
-      }
-
-      // 入口 2：若主站关注页没抓到，再打开抖音直播首页并尝试点击“关注”导航
-      if (found.size === 0 && !win.isDestroyed()) {
-        await win.loadURL('https://live.douyin.com/', { userAgent: CHROME_UA }).catch(() => {});
-        await waitMs(2200);
-        if (!win.isDestroyed()) {
-          await win.webContents
-            .executeJavaScript(`(() => {
-              const els = Array.from(document.querySelectorAll('a, div, span, li, button'));
-              const target = els.find(el => el.children.length === 0 && (el.textContent || '').trim() === '关注');
-              if (target) target.click();
-            })()`)
-            .catch(() => {});
-          for (let i = 0; i < 8; i++) {
-            await waitMs(450);
-            if (found.size > 0) {
-              await waitMs(500);
-              break;
-            }
-          }
-        }
-      }
-
-      // 入口 3：DOM 兜底提取当前页面上可见的直播间链接卡片
-      if (found.size === 0 && !win.isDestroyed()) {
-        const domItems = (await win.webContents
-          .executeJavaScript(`(() => {
-            const out = [];
-            const seen = new Set();
-            const links = Array.from(document.querySelectorAll('a[href*="live.douyin.com/"]'));
-            for (const a of links) {
-              const href = a.getAttribute('href') || '';
-              const m = href.match(/live\\.douyin\\.com\\/([A-Za-z0-9_]{4,24})(?:\\?|$)/);
-              if (!m) continue;
-              const rid = m[1];
-              if (['follow', 'category', 'record', 'download'].includes(rid.toLowerCase())) continue;
-              if (seen.has(rid)) continue;
-              seen.add(rid);
-              const text = (a.innerText || '').split(/\\r?\\n/).map(s => s.trim()).filter(Boolean);
-              const img = a.querySelector('img');
-              out.push({
-                room: rid,
-                title: text[0] || '',
-                name: text[1] || text[0] || rid,
-                avatar: img ? (img.getAttribute('src') || '') : ''
-              });
-            }
-            return out;
-          })()`)
-          .catch(() => [])) as Array<{ room: string; title: string; name: string; avatar: string }>;
-
-        if (Array.isArray(domItems)) {
-          for (const d of domItems) {
-            const id = `douyin-${d.room}`;
-            const avatar = sanitizeImg(d.avatar);
-            found.set(id, {
-              item: {
-                id,
-                name: d.name || d.room,
-                platform: 'douyin',
-                room: d.room,
-                avatar,
-                source: 'following',
-              },
-              status: {
-                state: 'live',
-                name: d.name || d.room,
-                title: d.title || '直播中',
-                avatar,
-              },
-            });
-          }
-        }
-      }
-    } finally {
-      if (debuggerAttached && !win.isDestroyed()) {
+      const onHook = (event: Electron.IpcMainEvent, payload: { url: string; text: string }) => {
+        if (win.isDestroyed() || event.sender.id !== win.webContents.id) return;
         try {
-          win.webContents.debugger.detach();
+          const json = JSON.parse(payload.text);
+          const isFollowTop = /follow_top/i.test(payload.url);
+          const before = found.size;
+          extractFromJson(json, found, isFollowTop);
+          if (found.size > before && !settleTimer) {
+            // 抓到数据后再留 1.2s 收完另一个并发关注接口，然后立刻结束
+            settleTimer = setTimeout(finish, 1200);
+          }
         } catch {
           // ignore
         }
-      }
-      if (!win.isDestroyed()) {
-        win.destroy();
-      }
+      };
+
+      ipcMain.on('sv:douyin-follow-hook', onHook);
+      // 最多等待 8 秒，绝不卡死
+      doneTimer = setTimeout(finish, 8000);
+      void win.loadURL('https://www.douyin.com/follow', { userAgent: CHROME_UA }).catch(() => {});
+    });
+
+    if (!win.isDestroyed()) {
+      win.destroy();
     }
 
     const items: StreamerItem[] = [];
@@ -297,7 +206,7 @@ export async function fetchDouyinFollowedViaWeb(force = false): Promise<DouyinFo
 
     const note =
       items.length === 0
-        ? '当前暂无在播的抖音关注主播，或抖音触发了登录校验（可点击「平台登录 -> 抖音重登」确认页面已登录）'
+        ? '当前暂无在播的抖音关注主播（如果确定有人开播，请在「平台登录」里对抖音点「重登」重新扫码）'
         : undefined;
 
     const result: DouyinFollowResult = { items, statuses, note };

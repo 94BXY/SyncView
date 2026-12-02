@@ -33,7 +33,7 @@ export const PLATFORMS: Record<PlatformId, PlatformMeta> = {
     name: '抖音',
     color: '#FE2C55',
     roomUrlTemplate: 'https://live.douyin.com/{room}',
-    loginUrl: 'https://live.douyin.com/',
+    loginUrl: 'https://www.douyin.com/follow',
     cookieDomains: ['https://live.douyin.com/', 'https://www.douyin.com/', 'https://douyin.com/'],
     loginSignals: ['sessionid', 'sessionid_ss', 'sid_guard', 'sid_tt'],
   },

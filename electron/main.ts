@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
 import path from 'node:path';
 import { parseRoomInput, PLATFORMS } from '../shared/platforms';
 import type { PlatformId, PlayStreamResult, StreamerItem } from '../shared/types';
@@ -20,7 +20,68 @@ import {
 } from './store';
 
 let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
 const relay = new StreamRelayServer();
+
+function forceExitApp() {
+  try {
+    relay.close();
+  } catch {
+    // ignore
+  }
+  if (tray) {
+    try {
+      tray.destroy();
+    } catch {
+      // ignore
+    }
+    tray = null;
+  }
+  for (const w of BrowserWindow.getAllWindows()) {
+    try {
+      if (!w.isDestroyed()) w.destroy();
+    } catch {
+      // ignore
+    }
+  }
+  app.exit(0);
+}
+
+function createTray() {
+  if (tray) return;
+  try {
+    const iconPath = path.join(__dirname, '../dist/icon.png');
+    const img = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
+    tray = new Tray(img);
+    tray.setToolTip('聚屏 SyncView · 多屏同步看直播');
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        {
+          label: '显示主窗口',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.show();
+              mainWindow.focus();
+            }
+          },
+        },
+        { type: 'separator' },
+        {
+          label: '彻底退出 聚屏 SyncView',
+          click: () => forceExitApp(),
+        },
+      ])
+    );
+    tray.on('click', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+  } catch {
+    // ignore tray init failure
+  }
+}
 
 async function createWindow() {
   await relay.start();
@@ -53,8 +114,11 @@ async function createWindow() {
     await mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
+  createTray();
+
   mainWindow.on('closed', () => {
     mainWindow = null;
+    forceExitApp();
   });
 }
 

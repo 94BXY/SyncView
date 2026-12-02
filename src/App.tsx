@@ -87,44 +87,78 @@ export const App: React.FC = () => {
   const refreshAll = useCallback(async (forceApex = false) => {
     setRefreshing(true);
     try {
-      const [acc, apex, apFollows, custom, fol] = await Promise.all([
-        window.syncview.getAccounts(),
-        window.syncview.getApexRoster(forceApex),
-        window.syncview.getApexFollows(),
-        window.syncview.getCustomStreamers(),
-        window.syncview.getFollowedStreamers(),
+      // 管线 1（本地秒出）：先立刻加载本地保存的账号、Apex 关注和自定义列表，绝不被网络阻塞
+      const [acc, apFollows, custom] = await Promise.all([
+        window.syncview.getAccounts().catch(() => DEFAULT_ACCOUNTS),
+        window.syncview.getApexFollows().catch(() => ({ eventIds: [], playerIds: [] })),
+        window.syncview.getCustomStreamers().catch(() => [] as StreamerItem[]),
       ]);
-
       setAccounts(acc);
-      setApexRoster(apex);
       setApexFollows(apFollows);
       setCustomList(custom);
-      setFollowed(fol.items);
-      setFollowErrors(fol.errors);
 
-      // 合并需要查状态的列表（关注列表已自带一次状态，优先查 Apex + 自定义）
-      const queryTargets: Array<{ id: string; platform: PlatformId; room: string }> = [];
-      const seen = new Set<string>();
-      const addTarget = (it: StreamerItem) => {
-        if (!seen.has(it.id)) {
-          seen.add(it.id);
-          queryTargets.push({ id: it.id, platform: it.platform, room: it.room });
+      // 管线 2（独立异步）：加载 Evo Apex 赛事与选手名单，并查询开播状态
+      const apexTask = (async () => {
+        try {
+          const apex = await window.syncview.getApexRoster(forceApex);
+          setApexRoster(apex);
+
+          const queryTargets: Array<{ id: string; platform: PlatformId; room: string }> = [];
+          const seen = new Set<string>();
+          const addTarget = (it: StreamerItem) => {
+            if (!seen.has(it.id)) {
+              seen.add(it.id);
+              queryTargets.push({ id: it.id, platform: it.platform, room: it.room });
+            }
+          };
+          custom.forEach(addTarget);
+          apex.events.forEach((ev) => ev.main?.forEach(addTarget));
+          apex.players.slice(0, 80).forEach(addTarget);
+          apex.streamers.slice(0, 30).forEach(addTarget);
+
+          if (queryTargets.length > 0) {
+            const res = await window.syncview.queryLiveStatus(queryTargets);
+            setStatuses((prev) => ({ ...prev, ...res }));
+          }
+        } catch {
+          // ignore
         }
-      };
+      })();
 
-      // 先把关注列表的状态写进来
-      setStatuses((prev) => ({ ...prev, ...fol.statuses }));
+      // 管线 3（各平台完全独立并行）：B站/斗鱼/虎牙秒出，抖音慢也不会拖累任何其他平台
+      const platforms: PlatformId[] = ['bilibili', 'douyu', 'huya', 'douyin'];
+      const followTasks = platforms.map(async (plat) => {
+        if (!acc[plat]?.loggedIn) {
+          setFollowed((prev) => prev.filter((it) => it.platform !== plat));
+          setFollowErrors((prev) => {
+            const next = { ...prev };
+            delete next[plat];
+            return next;
+          });
+          return;
+        }
+        try {
+          const fol = await window.syncview.getFollowedStreamers(plat);
+          setFollowed((prev) => [
+            ...prev.filter((it) => it.platform !== plat),
+            ...fol.items,
+          ]);
+          setStatuses((prev) => ({ ...prev, ...fol.statuses }));
+          setFollowErrors((prev) => {
+            const next = { ...prev };
+            if (fol.errors[plat]) next[plat] = fol.errors[plat];
+            else delete next[plat];
+            return next;
+          });
+        } catch (err) {
+          setFollowErrors((prev) => ({
+            ...prev,
+            [plat]: err instanceof Error ? err.message : String(err),
+          }));
+        }
+      });
 
-      custom.forEach(addTarget);
-      apex.events.forEach((ev) => ev.main?.forEach(addTarget));
-      // Apex 选手列表先查前 80 位，避免瞬时请求过多
-      apex.players.slice(0, 80).forEach(addTarget);
-      apex.streamers.slice(0, 30).forEach(addTarget);
-
-      if (queryTargets.length > 0) {
-        const res = await window.syncview.queryLiveStatus(queryTargets);
-        setStatuses((prev) => ({ ...prev, ...fol.statuses, ...res }));
-      }
+      await Promise.allSettled([apexTask, ...followTasks]);
     } finally {
       setRefreshing(false);
     }

@@ -72,6 +72,17 @@ export async function openPlatformLoginWindow(
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   ses.setUserAgent(chromeUa);
 
+  // 如果之前已登录（用户点“重登”），先清理该分区旧登录态，避免刚打开 2.5 秒就误判已登录而秒关窗口
+  if (getStoredAccount(platform)) {
+    clearStoredAccount(platform);
+    if (platform === 'douyin') clearDouyinFollowCache();
+    try {
+      await ses.clearStorageData({ storages: ['cookies'] });
+    } catch {
+      // ignore
+    }
+  }
+
   return new Promise<PlatformAccountState>((resolve) => {
     const win = new BrowserWindow({
       width: platform === 'douyu' ? 480 : 1020,

@@ -10,7 +10,7 @@ import type {
 import { getRoomUrl } from '../shared/platforms';
 import { getStoredAccount } from './store';
 import type { RelayTarget } from './relay';
-import { fetchDouyinFollowedViaWeb } from './douyin_follow';
+import { fetchDouyinFollowedViaWeb, getCachedDouyinFlvMap } from './douyin_follow';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -165,9 +165,7 @@ export async function fetchApexRoster(force = false): Promise<ApexRosterData> {
 
 /* ==================== 2. 开播状态查询 ==================== */
 
-async function ensureDouyinTtwid(): Promise<string> {
-  const stored = getStoredAccount('douyin');
-  if (stored?.cookie) return stored.cookie;
+async function ensureDouyinGuestTtwid(): Promise<string> {
   if (douyinGuestTtwid) return `ttwid=${douyinGuestTtwid}`;
   try {
     const res = await fetch('https://live.douyin.com/?from_nav=1', {
@@ -300,7 +298,8 @@ async function queryHuyaOne(room: string): Promise<LiveStatusInfo> {
 }
 
 async function fetchDouyinEnter(room: string): Promise<Record<string, any>> {
-  const cookie = await ensureDouyinTtwid();
+  // 抖音 room/web/enter 必须只带纯净游客 ttwid（带完整登录 Cookie 但无 a_bogus 会返回空响应体！）
+  const cookie = await ensureDouyinGuestTtwid();
   const params = new URLSearchParams({
     app_name: 'douyin_web',
     enter_from: 'web_live',
@@ -322,7 +321,11 @@ async function fetchDouyinEnter(room: string): Promise<Record<string, any>> {
       Cookie: cookie,
     },
   });
-  return (await res.json()) as Record<string, any>;
+  const text = await res.text();
+  if (!text || !text.trim()) {
+    throw new Error('抖音接口返回空响应（风控限制），可尝试切换右上角「网页模式」观看');
+  }
+  return JSON.parse(text) as Record<string, any>;
 }
 
 async function queryDouyinOne(room: string): Promise<LiveStatusInfo> {
@@ -681,13 +684,16 @@ async function resolveHuyaStream(room: string, quality?: string): Promise<Resolv
 }
 
 async function resolveDouyinStream(room: string, quality?: string): Promise<ResolvedPlatformStream> {
-  const json = await fetchDouyinEnter(room);
-  const list = json?.data?.data;
-  if (!Array.isArray(list) || list.length === 0 || Number(list[0]?.status) !== 2) {
-    throw new Error('该抖音直播间当前未开播');
+  // 优先使用关注列表已抓到的实时 flv_pull_url（0 延迟、不怕风控）；没有或失败再走游客 room/web/enter
+  let flvMap: Record<string, string> = getCachedDouyinFlvMap(room) || {};
+  if (Object.keys(flvMap).length === 0) {
+    const json = await fetchDouyinEnter(room);
+    const list = json?.data?.data;
+    if (!Array.isArray(list) || list.length === 0 || Number(list[0]?.status) !== 2) {
+      throw new Error('该抖音直播间当前未开播');
+    }
+    flvMap = list[0].stream_url?.flv_pull_url || {};
   }
-  const r = list[0];
-  const flvMap: Record<string, string> = r.stream_url?.flv_pull_url || {};
   const labelMap: Record<string, string> = {
     FULL_HD1: '原画 1080P',
     HD1: '超清 720P',
